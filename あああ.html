@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>学校祭バザー 完全版</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--accent:#0066cc;--bg:#eef6ff;--card:#fff;--muted:#6b7785;--radius:12px}
+*{box-sizing:border-box}
+body{font-family:'Nunito',sans-serif;margin:0;background:var(--bg);color:#042b4a}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:linear-gradient(90deg,var(--accent),#2a9df4);color:#fff}
+.btn{background:#fff;color:var(--accent);border:none;padding:8px 12px;border-radius:999px;cursor:pointer;font-weight:700}
+.container{max-width:1100px;margin:14px auto;padding:0 12px}
+.card{background:var(--card);border-radius:var(--radius);padding:12px;box-shadow:0 6px 18px rgba(0,0,0,0.06)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.product-card{display:flex;gap:10px;background:#fff;border-radius:10px;padding:8px;cursor:pointer;box-shadow:0 6px 14px rgba(0,0,0,0.06)}
+.cart{position:fixed;bottom:0;left:0;right:0;background:#fff;padding:10px;box-shadow:0 -4px 12px rgba(0,0,0,0.1);display:flex;justify-content:space-between}
+.hidden{display:none}
+.input{width:100%;padding:8px;margin-top:8px;border-radius:8px;border:1px solid #ddd}
+</style>
+</head>
+<body>
+<header>
+  <h1>学校祭バザー</h1>
+  <button class="btn" onclick="logout()">ログアウト</button>
+</header>
+
+<div class="container">
+
+<div id="login" class="card">
+  <h2>ログイン</h2>
+  <button id="googleBtn" class="btn">Googleログイン</button>
+</div>
+
+<div id="app" class="hidden">
+  <div class="card">
+    <h2>商品一覧</h2>
+    <div id="products" class="grid"></div>
+  </div>
+</div>
+</div>
+
+<div id="cart" class="cart hidden">
+  <span id="cartCount">0</span>
+  <button class="btn" onclick="checkout()">購入</button>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-app.js";
+import { getAuth, signInWithPopup, GoogleAuthProvider, signOut } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-auth.js";
+import { getFirestore, doc, setDoc } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDYrOOxN-uer_6B67Dlj2NNIohJHUh4fvQ",
+  authDomain: "west-schoolfesta-app.firebaseapp.com",
+  projectId: "west-schoolfesta-app",
+  storageBucket: "west-schoolfesta-app.firebasestorage.app",
+  messagingSenderId: "34308926538",
+  appId: "1:34308926538:web:c0026cf89837632e59cab3",
+  measurementId: "G-Y5B03B0DQD"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const provider = new GoogleAuthProvider();
+
+let cart=[];
+let products=[
+  {id:1,name:"唐揚げタコス",price:300,stock:5},
+  {id:2,name:"焼きそば",price:400,stock:3}
+];
+
+// ログイン
+document.getElementById("googleBtn").onclick = () => {
+  signInWithPopup(auth, provider).then(async result=>{
+    const user = result.user;
+
+    if(!user.email.endsWith("@west.ed.jp")){
+      alert("西高アカウントのみ");
+      signOut(auth);
+      return;
+    }
+
+    // Firestore保存
+    await setDoc(doc(db, "users", user.uid), {
+      name: user.displayName,
+      email: user.email,
+      role: null,
+      createdAt: new Date()
+    }, { merge: true });
+
+    alert("ログイン成功: "+user.displayName);
+
+    document.getElementById("login").classList.add("hidden");
+    document.getElementById("app").classList.remove("hidden");
+
+    render();
+  });
+};
+
+function render(){
+  const el=document.getElementById("products");
+  el.innerHTML="";
+  products.forEach(p=>{
+    const div=document.createElement("div");
+    div.className="product-card";
+    div.innerHTML=`<div><b>${p.name}</b><br>${p.price}円<br>在庫:${p.stock}</div>`;
+    div.onclick=()=>addToCart(p);
+    el.appendChild(div);
+  });
+}
+
+function addToCart(p){
+  if(p.stock<=0) return alert("売り切れ");
+  cart.push(p);
+  p.stock--;
+  updateCart();
+  render();
+}
+
+function updateCart(){
+  document.getElementById("cart").classList.remove("hidden");
+  document.getElementById("cartCount").innerText=cart.length;
+}
+
+function checkout(){
+  alert("購入完了（仮）");
+  cart=[];
+  updateCart();
+}
+
+window.logout = function(){location.reload();}
+</script>
+</body>
+</html>
